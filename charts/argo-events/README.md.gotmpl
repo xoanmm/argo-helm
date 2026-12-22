@@ -1,0 +1,145 @@
+# Argo-Events Chart
+
+This is a **community maintained** chart. It installs the [argo-events](https://github.com/argoproj/argo-events) application. This application comes packaged with:
+
+- Sensor Custom Resource Definition (See CRD Notes)
+- EventSource Custom Resource Definition (See CRD Notes)
+- EventBus Custom Resource Definition (See CRD Notes)
+- Controller Deployment
+- Validation Webhook Deployment
+- Service Accounts
+- Roles / Cluster Roles
+- Role Bindings / Cluster Role Bindings
+
+To regenerate this document, please run:
+
+```shell
+./scripts/helm-docs.sh
+```
+
+## Installing the Chart
+
+To install the chart with the release name `my-release`:
+
+```console
+$ helm repo add argo https://argoproj.github.io/argo-helm
+"argo" has been added to your repositories
+
+$ helm install my-release argo/argo-events
+NAME: my-release
+...
+```
+
+## EventBus
+
+This chart does **not** create an [EventBus](https://argoproj.github.io/argo-events/eventbus/eventbus/), matching the upstream argo-events install manifests. Event sources and sensors will not connect until an EventBus exists in the namespace. The bus type (native NATS, JetStream, or Kafka) is an environment decision, so the chart leaves it to you.
+
+You can create one from the same values file using `extraObjects`:
+
+```yaml
+extraObjects:
+  - apiVersion: argoproj.io/v1alpha1
+    kind: EventBus
+    metadata:
+      name: default
+    spec:
+      jetstream:
+        version: latest
+```
+
+`latest` resolves to the newest JetStream version this chart supports. To pin a specific version instead, use one of the entries listed under `configs.jetstream.versions` in `values.yaml`; the controller matches the version string exactly, so values outside that list will prevent the bus from starting.
+
+or, for the native NATS bus:
+
+```yaml
+extraObjects:
+  - apiVersion: argoproj.io/v1alpha1
+    kind: EventBus
+    metadata:
+      name: default
+    spec:
+      nats:
+        native: {}
+```
+
+The images of both buses come from Docker Hub by default. To pull them through a mirror, set `configs.jetstream.imageRegistry` or `configs.nats.imageRegistry` instead of copying the whole `versions` list. Only Docker Hub images are rewritten; images from other registries are used as they are:
+
+```yaml
+configs:
+  jetstream:
+    imageRegistry: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/docker-hub
+```
+
+See the [EventBus documentation](https://argoproj.github.io/argo-events/eventbus/eventbus/) for the full spec.
+
+## Upgrading
+
+### 2.5.0
+
+The JetStream `latest` version now runs NATS 2.14.4, matching Argo Events v1.9.13. Every EventBus with `version: latest` upgrades from NATS 2.10.29 to 2.14.4. To stay on 2.10, set `version: 2.10.29` on the EventBus before upgrading.
+
+If you upgrade from a chart that ran Argo Events v1.9.11 or earlier, note that v1.9.12 and later encrypt the JetStream store with the key in the `eventbus-<name>-js-server` Secret. Earlier releases used the literal string `$JS_KEY`. On NATS 2.10 and later, each JetStream EventBus restarts after the upgrade and re-encrypts its store with the new key. Don't roll Argo Events back below v1.9.12 after that, because the older controller configures the literal key again. EventBuses on NATS 2.8 or 2.9 keep the literal key. See the [JetStream security docs](https://argoproj.github.io/argo-events/eventbus/jetstream/#security).
+
+### Custom resource definitions
+
+Some users would prefer to install the CRDs _outside_ of the chart. You can disable the CRD installation of this chart by using `--set crds.install=false` when installing the chart.
+
+You can install the CRDs manually from `templates/crds` folder.
+
+### 2.0.*
+
+Custom resource definitions were moved to `templates` folder so they can be managed by Helm.
+
+To adopt already created CRDs please use following command:
+
+```bash
+for crd in "eventbus.argoproj.io" "eventsources.argoproj.io" "sensors.argoproj.io"; do
+  kubectl label --overwrite crd $crd app.kubernetes.io/managed-by=Helm
+  kubectl annotate --overwrite crd $crd meta.helm.sh/release-namespace=<YOUR_NAMESPACE>
+  kubectl annotate --overwrite crd $crd meta.helm.sh/release-name=<YOUR_HELM_RELEASE>
+done
+```
+
+## Values
+
+### General parameters
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+{{- range .Values }}
+  {{- if not (or (hasPrefix "controller" .Key) (hasPrefix "webhook" .Key) ) }}
+| {{ .Key }} | {{ .Type }} | {{ if .Default }}{{ .Default }}{{ else }}{{ .AutoDefault }}{{ end }} | {{ if .Description }}{{ .Description }}{{ else }}{{ .AutoDescription }}{{ end }} |
+  {{- end }}
+{{- end }}
+
+### Controller
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+{{- range .Values }}
+  {{- if hasPrefix "controller" .Key }}
+| {{ .Key }} | {{ .Type }} | {{ if .Default }}{{ .Default }}{{ else }}{{ .AutoDefault }}{{ end }} | {{ if .Description }}{{ .Description }}{{ else }}{{ .AutoDescription }}{{ end }} |
+  {{- end }}
+{{- end }}
+
+
+### Webhook
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+{{- range .Values }}
+  {{- if hasPrefix "webhook" .Key }}
+| {{ .Key }} | {{ .Type }} | {{ if .Default }}{{ .Default }}{{ else }}{{ .AutoDefault }}{{ end }} | {{ if .Description }}{{ .Description }}{{ else }}{{ .AutoDescription }}{{ end }} |
+  {{- end }}
+{{- end }}
+
+
+----------------------------------------------
+Autogenerated from chart metadata using [helm-docs](https://github.com/norwoodj/helm-docs)
+
+[affinity]: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+[Node selector]: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
+[probe]: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#container-probes
+[Tolerations]: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+[TopologySpreadConstraints]: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+[values.yaml]: values.yaml

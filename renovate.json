@@ -1,0 +1,145 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/\\.yaml$/",
+      "/\\.yml$/"
+    ]
+  },
+  "extends": [
+    "config:recommended",
+    "docker:enableMajor",
+    ":gitSignOff"
+  ],
+  "labels": ["renovate"],
+  "includePaths": [
+    "**/charts/argo-workflows/Chart.yaml",
+    "**/charts/argo-workflows/values.yaml",
+    "**/charts/argo-cd/Chart.yaml",
+    "**/charts/argo-cd/values.yaml",
+    "**/charts/argo-events/Chart.yaml",
+    "**/charts/argo-rollouts/Chart.yaml",
+    "**/charts/argocd-image-updater/Chart.yaml",
+    "**/.github/workflows/renovate.yaml"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/charts/argo-workflows/Chart.yaml$/"
+      ],
+      "matchStrings": [
+        "\\sappVersion: (?<currentValue>.*)\\s"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "depNameTemplate": "argoproj/argo-workflows",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/charts/argo-cd/Chart.yaml$/"
+      ],
+      "matchStrings": [
+        "\\sappVersion: (?<currentValue>.*)\\s"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "depNameTemplate": "argoproj/argo-cd",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/charts/argo-events/Chart.yaml$/"
+      ],
+      "matchStrings": [
+        "\\sappVersion: (?<currentValue>.*)\\s"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "depNameTemplate": "argoproj/argo-events",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/charts/argo-rollouts/Chart.yaml$/"
+      ],
+      "matchStrings": [
+        "\\sappVersion: (?<currentValue>.*)\\s"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "depNameTemplate": "argoproj/argo-rollouts",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/charts/argocd-image-updater/Chart.yaml$/"
+      ],
+      "matchStrings": [
+        "\\sappVersion: (?<currentValue>.*)\\s"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "depNameTemplate": "argoproj-labs/argocd-image-updater",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)\\s+.+version: (?<currentValue>.*)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "commitMessagePrefix": "chore({{parentDir}}):",
+      "postUpgradeTasks": {
+        "commands": [
+          "./scripts/renovate-bump-version.sh -c {{parentDir}} -d {{depName}} -v {{newVersion}} -t {{updateType}}",
+          "./scripts/helm-docs.sh"
+        ]
+      },
+      "matchPackageNames": [
+        "/argoproj/argo-workflows/",
+        "/argoproj/argo-cd/",
+        "/argoproj/argo-events/",
+        "/argoproj/argo-rollouts/",
+        "/argoproj-labs/argocd-image-updater/",
+        "/argoprojlabs/argocd-extension-installer/",
+        "/ghcr.io/dexidp/dex/",
+        "/ghcr.io/oliver006/redis_exporter/"
+      ]
+    },
+    {
+      "matchPackageNames": [
+        "ecr-public.aws.com/docker/library/redis"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "allowedVersions": "<7.4.0 || >=8.0.0",
+      "description": ["Redis 7.4.x is not open source (RSAL/SSPL); Redis 8.0+ restored an OSI-approved option (AGPLv3), so only the 7.4-7.x line is excluded"],
+      "commitMessagePrefix": "chore({{parentDir}}):",
+      "postUpgradeTasks": {
+        "commands": [
+          "./scripts/renovate-bump-version.sh -c {{parentDir}} -d {{depName}} -v {{newVersion}} -t {{updateType}}",
+          "./scripts/helm-docs.sh"
+        ]
+      }
+    },
+    {
+      "enabled": false,
+      "matchPackageNames": [
+        "/redis-ha/"
+      ]
+    },
+    {
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
+      "extends": ["schedule:monthly"],
+      "updateNotScheduled": false
+    }
+  ]
+}

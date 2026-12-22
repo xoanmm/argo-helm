@@ -1,0 +1,11 @@
+crds:
+  keep: false
+
+controller:
+  serviceMonitor:
+    enabled: false
+  metricsConfig:
+    enabled: true
+    temporality: Delta
+  telemetryConfig:
+    enabled: true

@@ -1,0 +1,12 @@
+## Reference: https://github.com/helm/chart-releaser
+index-path: "./index.yaml"
+
+# PGP signing
+# Charts are signed with `helm package --sign` in the `package` job of
+# .github/workflows/publish.yml, which reads the key name below.
+sign: true
+key: Argo Helm maintainers
+
+# Enable automatic generation of release notes using GitHubs release notes generator.
+# see: https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes
+generate-release-notes: true
