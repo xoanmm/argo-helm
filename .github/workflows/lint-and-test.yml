@@ -160,7 +160,22 @@ jobs:
       # This test installs with `crds.keep: false` and removes them again.
       - name: Test Argo CD application sync
         if: contains(steps.list-changed.outputs.changed_charts, 'argo-cd')
-        run: chainsaw test --test-dir charts/argo-cd/ci/application-sync
+        run: chainsaw test --test-dir charts/argo-cd/ci/application-sync --skip-delete --assert-timeout 60s
+
+      - name: DEBUG diagnose
+        if: failure()
+        run: |
+          NS=$(kubectl get ns -o name | grep chainsaw | head -1 | cut -d/ -f2); echo "ns=$NS"
+          RS=$(kubectl -n $NS get pod -l app.kubernetes.io/component=repo-server -o name | head -1)
+          kubectl -n $NS exec "$RS" -- cat /etc/resolv.conf
+          kubectl -n $NS exec "$RS" -- getent hosts github.com || echo "REPO-SERVER cannot resolve"
+          kubectl -n $NS get pod -o wide
+          kubectl get netpol -A 2>&1 | head
+          echo "--- coredns"; kubectl -n kube-system get pods -o wide; kubectl -n kube-system logs -l k8s-app=kube-dns --tail=40
+          kubectl -n $NS run b1 --restart=Never --image=public.ecr.aws/docker/library/busybox:stable -- sh -c "nslookup github.com; echo done"; sleep 25; kubectl -n $NS logs b1 || true
+          for n in $(kind get nodes --name chart-testing); do echo "== $n"; docker exec "$n" cat /etc/resolv.conf; docker exec "$n" getent hosts github.com || echo "NODE $n cannot resolve"; done
+          cat /etc/resolv.conf; getent hosts github.com || echo "HOST cannot resolve"
+          docker network inspect kind --format "{{json .IPAM.Config}}"; docker info --format "{{.Name}} {{json .DockerRootDir}}" ; cat /etc/docker/daemon.json 2>/dev/null
 
       - name: Run chart-testing (install)
         run: ct install --config ./.github/configs/ct-install.yaml
