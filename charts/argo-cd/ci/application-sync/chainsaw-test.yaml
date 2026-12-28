@@ -33,6 +33,12 @@ spec:
           kubectl -n kube-system get pods -o wide
           kubectl -n kube-system logs -l k8s-app=kube-dns --tail=40
           kubectl run dnsb --restart=Never --image=public.ecr.aws/docker/library/busybox:stable -- sh -c "nslookup github.com; nslookup github.com 10.96.0.10; nslookup github.com 8.8.8.8; echo done"; sleep 20; kubectl logs dnsb; kubectl delete pod dnsb --now
+          NODE=$(kubectl -n "$NAMESPACE" get "$RS" -o jsonpath="{.spec.nodeName}")
+          echo "repo-server node: $NODE"
+          for ns in "$NAMESPACE" default; do
+            kubectl -n "$ns" run glibc --restart=Never --overrides="{\"spec\":{\"nodeName\":\"$NODE\"}}" --image=public.ecr.aws/docker/library/debian:bookworm-slim -- sh -c "echo ns=$ns; cat /etc/resolv.conf; echo A; getent hosts github.com || echo A-FAIL; echo B; getent hosts github.com. || echo B-FAIL; echo C; RES_OPTIONS=ndots:1 getent hosts github.com || echo C-FAIL; echo D; getent ahostsv4 github.com | head -1 || echo D-FAIL; echo done"
+            kubectl -n "$ns" wait --for=jsonpath="{.status.phase}"=Succeeded pod/glibc --timeout=120s; kubectl -n "$ns" logs glibc; kubectl -n "$ns" delete pod glibc --now
+          done
           for n in $(kind get nodes --name chart-testing); do echo "== $n"; docker exec "$n" cat /etc/resolv.conf; docker exec "$n" getent hosts github.com || echo "NODE $n cannot resolve"; done
           echo "== host"; cat /etc/resolv.conf; getent hosts github.com || echo "HOST cannot resolve"; cat /etc/docker/daemon.json 2>/dev/null; resolvectl status 2>/dev/null | head -30
   steps:
