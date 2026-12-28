@@ -18,6 +18,23 @@ spec:
         selector: app.kubernetes.io/component=repo-server
         tail: 100
     - events: {}
+    - script:
+        timeout: 3m
+        env:
+          - name: NAMESPACE
+            value: ($namespace)
+        content: |
+          set +e
+          echo "##### DNSDIAG"
+          RS=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/component=repo-server -o name | head -1)
+          kubectl -n "$NAMESPACE" get pod -o wide
+          kubectl -n "$NAMESPACE" exec "$RS" -- cat /etc/resolv.conf
+          kubectl -n "$NAMESPACE" exec "$RS" -- getent hosts github.com || echo "REPO-SERVER cannot resolve"
+          kubectl -n kube-system get pods -o wide
+          kubectl -n kube-system logs -l k8s-app=kube-dns --tail=40
+          kubectl run dnsb --restart=Never --image=public.ecr.aws/docker/library/busybox:stable -- sh -c "nslookup github.com; nslookup github.com 10.96.0.10; nslookup github.com 8.8.8.8; echo done"; sleep 20; kubectl logs dnsb; kubectl delete pod dnsb --now
+          for n in $(kind get nodes --name chart-testing); do echo "== $n"; docker exec "$n" cat /etc/resolv.conf; docker exec "$n" getent hosts github.com || echo "NODE $n cannot resolve"; done
+          echo "== host"; cat /etc/resolv.conf; getent hosts github.com || echo "HOST cannot resolve"; cat /etc/docker/daemon.json 2>/dev/null; resolvectl status 2>/dev/null | head -30
   steps:
     - name: install
       try:
